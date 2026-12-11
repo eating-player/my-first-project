@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双手 · 自动配和声钢琴</title>
+<style>
+  :root {
+    --bg: #f3efe7;
+    --bg-stage: #ffffff;
+    --ink: #1d1b22;
+    --ink-soft: #56525f;
+    --line: #ded7c8;
+    --accent: #b3862f;
+    --accent-soft: #e7d3a1;
+    --key-white: #fbfaf6;
+    --key-white-edge: #d8d1c1;
+    --key-black: #26232c;
+    --play-melody: #b3862f;
+    --play-chord: #7d6cc4;
+    --shadow: 0 18px 50px -24px rgba(29,27,34,.5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131118; --bg-stage: #1c1a23; --ink: #f1ede4; --ink-soft: #a49eaf;
+      --line: #322e3b; --accent: #d8ac54; --accent-soft: #6b5a2c;
+      --key-white: #ece7db; --key-white-edge: #b7b0a0; --key-black: #100e15;
+      --play-melody: #d8ac54; --play-chord: #a394e6; --shadow: 0 24px 60px -28px rgba(0,0,0,.75);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131118; --bg-stage: #1c1a23; --ink: #f1ede4; --ink-soft: #a49eaf;
+    --line: #322e3b; --accent: #d8ac54; --accent-soft: #6b5a2c;
+    --key-white: #ece7db; --key-white-edge: #b7b0a0; --key-black: #100e15;
+    --play-melody: #d8ac54; --play-chord: #a394e6; --shadow: 0 24px 60px -28px rgba(0,0,0,.75);
+  }
+  :root[data-theme="light"] {
+    --bg: #f3efe7; --bg-stage: #ffffff; --ink: #1d1b22; --ink-soft: #56525f;
+    --line: #ded7c8; --accent: #b3862f; --accent-soft: #e7d3a1;
+    --key-white: #fbfaf6; --key-white-edge: #d8d1c1; --key-black: #26232c;
+    --play-melody: #b3862f; --play-chord: #7d6cc4; --shadow: 0 18px 50px -24px rgba(29,27,34,.5);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex; justify-content: center; padding: clamp(16px, 4vw, 48px);
+  }
+  .stage { width: min(1080px, 100%); display: flex; flex-direction: column; gap: 22px; }
+  header { display: flex; flex-direction: column; gap: 6px; }
+  .eyebrow { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 {
+    margin: 0; font-family: Georgia, "Songti SC", "Times New Roman", serif;
+    font-weight: 600; font-size: clamp(30px, 6vw, 46px); letter-spacing: .01em; text-wrap: balance;
+  }
+  .sub { color: var(--ink-soft); font-size: 15px; max-width: 62ch; line-height: 1.55; }
+
+  .panel {
+    background: var(--bg-stage); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: var(--shadow); padding: clamp(16px, 3vw, 26px);
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 22px 34px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field > label { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+  select {
+    appearance: none; font: inherit; font-size: 15px; background: var(--bg); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 34px 9px 13px; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%),
+                      linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+    background-position: right 15px center, right 10px center;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  .segmented { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; flex-wrap: wrap; }
+  .segmented button {
+    font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--ink-soft);
+    padding: 7px 14px; border-radius: 8px; cursor: pointer; transition: background .15s, color .15s;
+  }
+  .segmented button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+  .field.hidden { display: none; }
+
+  .readout { display: flex; gap: 14px; flex-wrap: wrap; }
+  .chip {
+    flex: 1 1 200px; min-width: 160px; border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; background: var(--bg-stage);
+  }
+  .chip .k { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+  .chip .v {
+    font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace; min-height: 32px;
+  }
+  .chip.melody .v { color: var(--play-melody); }
+  .chip.chord .v { color: var(--play-chord); }
+  .chip .hint { font-size: 12px; color: var(--ink-soft); }
+
+  /* 键盘 */
+  .kb-wrap { overflow-x: auto; padding-bottom: 6px; }
+  .keyboard {
+    position: relative; height: clamp(150px, 22vw, 210px);
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  .wkey {
+    position: absolute; top: 0; bottom: 0; background: var(--key-white);
+    border: 1px solid var(--key-white-edge); border-top: none; border-radius: 0 0 5px 5px;
+    cursor: pointer; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 8px; transition: background .05s;
+  }
+  .wkey .lbl { font-size: 10px; color: var(--accent); font-weight: 700; font-family: "SF Mono", ui-monospace, monospace; pointer-events: none; }
+  .wkey.active { background: var(--accent-soft); }
+  .wkey.chordlit { background: color-mix(in srgb, var(--play-chord) 34%, var(--key-white)); }
+  .bkey {
+    position: absolute; top: 0; height: 62%; background: var(--key-black); border-radius: 0 0 4px 4px;
+    z-index: 3; cursor: pointer; box-shadow: 0 4px 6px -2px rgba(0,0,0,.5);
+    transition: background .05s;
+  }
+  .bkey.active { background: var(--accent); }
+  .bkey.chordlit { background: var(--play-chord); }
+  .wkey.lefthand { background: color-mix(in srgb, var(--play-chord) 8%, var(--key-white)); }
+  .mid-divider {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: var(--play-chord);
+    opacity: .55; z-index: 4; pointer-events: none;
+  }
+  .mid-divider::before, .mid-divider::after {
+    position: absolute; top: 6px; font-size: 10px; font-weight: 700; letter-spacing: .04em;
+    color: var(--play-chord); white-space: nowrap;
+  }
+  .mid-divider::before { content: "左手"; right: 6px; }
+  .mid-divider::after  { content: "右手 →"; left: 6px; }
+
+  footer { color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
+  kbd {
+    font-family: "SF Mono", ui-monospace, monospace; font-size: 12px; background: var(--bg);
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px;
+  }
+  .theme-toggle {
+    align-self: flex-start; font: inherit; font-size: 13px; cursor: pointer; background: transparent;
+    border: 1px solid var(--line); color: var(--ink-soft); border-radius: 999px; padding: 6px 14px;
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="stage">
+  <header>
+    <span class="eyebrow">右手弹旋律 · 左手自动配</span>
+    <h1>双手</h1>
+    <p class="sub">完整 88 键钢琴，以<strong>中央 C</strong> 为界：右手弹右侧旋律，程序会在<strong>左侧低音区</strong>自动配上左手。默认是<strong>逐音和声</strong>——每个音对应一个调内和声音，像第二个声部跟着你走；也可切换和弦、低音或琶音。</p>
+    <button class="theme-toggle" id="themeToggle">切换深/浅色</button>
+  </header>
+
+  <section class="panel controls">
+    <div class="field">
+      <label for="keyRoot">调 · 主音</label>
+      <select id="keyRoot"></select>
+    </div>
+    <div class="field">
+      <label for="keyMode">调式</label>
+      <select id="keyMode">
+        <option value="major">大调 (明亮)</option>
+        <option value="minor">小调 (忧郁)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>左手方式</label>
+      <div class="segmented" id="accomp" role="group" aria-label="左手方式">
+        <button data-style="harmony" aria-pressed="true">逐音和声</button>
+        <button data-style="chord" aria-pressed="false">和弦</button>
+        <button data-style="bass" aria-pressed="false">低音</button>
+        <button data-style="arp" aria-pressed="false">琶音</button>
+        <button data-style="off" aria-pressed="false">关闭</button>
+      </div>
+    </div>
+    <div class="field" id="intervalField">
+      <label for="interval">和声音程</label>
+      <select id="interval">
+        <option value="2">三度（甜美）</option>
+        <option value="5">六度（宽厚）</option>
+        <option value="0">同音（厚重）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="vol">音量</label>
+      <input id="vol" type="range" min="0" max="100" value="70" style="width:140px">
+    </div>
+  </section>
+
+  <section class="readout">
+    <div class="chip melody">
+      <span class="k">右手 · 旋律音</span>
+      <span class="v" id="outMelody">—</span>
+      <span class="hint" id="outSolfege">点一个琴键试试</span>
+    </div>
+    <div class="chip chord">
+      <span class="k">左手 · 自动和声</span>
+      <span class="v" id="outChord">—</span>
+      <span class="hint" id="outChordNotes">程序会为你选择</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="kb-wrap" id="kbWrap">
+      <div class="keyboard" id="keyboard" aria-label="88 键钢琴"></div>
+    </div>
+  </section>
+
+  <footer>
+    完整 88 键（A0–C8），横向可滚动。电脑键盘弹中央区两个八度：
+    低八度 <kbd>Z</kbd><kbd>S</kbd><kbd>X</kbd><kbd>D</kbd><kbd>C</kbd><kbd>V</kbd><kbd>G</kbd><kbd>B</kbd><kbd>H</kbd><kbd>N</kbd><kbd>J</kbd><kbd>M</kbd>，
+    高八度 <kbd>Q</kbd><kbd>2</kbd><kbd>W</kbd><kbd>3</kbd><kbd>E</kbd><kbd>R</kbd><kbd>5</kbd><kbd>T</kbd><kbd>6</kbd><kbd>Y</kbd><kbd>7</kbd><kbd>U</kbd>。
+    黄铜色 = 你弹的音，紫色 = 左手自动配的音。
+  </footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  const SOLFEGE = ["do","do♯","re","re♯","mi","fa","fa♯","sol","sol♯","la","la♯","ti"];
+  const MAJOR = [0,2,4,5,7,9,11];
+  const MINOR = [0,2,3,5,7,8,10];
+  const TRIAD_QUAL_MAJOR = ["maj","min","min","maj","maj","min","dim"];
+  const TRIAD_QUAL_MINOR = ["min","dim","maj","min","min","maj","maj"];
+  const QUAL_INTERVALS = { maj:[0,4,7], min:[0,3,7], dim:[0,3,6] };
+  const QUAL_SUFFIX = { maj:"", min:"m", dim:"dim" };
+
+  const octaveOf = m => Math.floor(m/12) - 1;
+  const noteName = m => NAMES[m%12] + octaveOf(m);
+  const scaleFor = (root, mode) => (mode==="minor"?MINOR:MAJOR).map(i => (root+i)%12);
+
+  // 全音域内该调的所有音（升序 midi 列表）
+  function scaleMidiList(root, mode){
+    const set = new Set(scaleFor(root, mode));
+    const list = [];
+    for (let m=21; m<=108; m++) if (set.has(m%12)) list.push(m);
+    return list;
+  }
+
+  // 逐音和声：取旋律下方 stepsBelow 个音级的调内音，再整体降到中央 C 左侧（左手区）
+  const MIDDLE_C = 60;
+  function harmonize(melodyMidi, root, mode, stepsBelow){
+    const list = scaleMidiList(root, mode);
+    let idx = list.indexOf(melodyMidi);
+    if (idx < 0){                       // 变化音：snap 到下方最近的音阶音
+      idx = 0;
+      for (let i=0;i<list.length;i++){ if (list[i] <= melodyMidi) idx = i; else break; }
+    }
+    let note = list[Math.max(0, idx - stepsBelow)];
+    while (note >= MIDDLE_C) note -= 12;   // 始终落在中央 C 左侧（左手低音区）
+    while (note < 21) note += 12;
+    return note;
+  }
+
+  // 配和弦（用于 和弦/低音/琶音）
+  function chordFor(melodyMidi, root, mode){
+    const pc = melodyMidi % 12;
+    const scale = scaleFor(root, mode);
+    const quals = mode==="minor" ? TRIAD_QUAL_MINOR : TRIAD_QUAL_MAJOR;
+    let degree = scale.indexOf(pc), rootPc, qual;
+    if (degree >= 0){ rootPc = pc; qual = quals[degree]; }
+    else {
+      let step = 1;
+      while (step < 12 && scale.indexOf((pc-step+12)%12) < 0) step++;
+      rootPc = (pc-step+12)%12; degree = scale.indexOf(rootPc);
+      qual = degree>=0 ? quals[degree] : "maj";
+    }
+    let chordRoot = rootPc + 12 * (Math.floor(melodyMidi/12) - 2);
+    while (chordRoot > melodyMidi - 8) chordRoot -= 12;
+    if (chordRoot < 21) chordRoot += 12;
+    const notes = QUAL_INTERVALS[qual].map(i => chordRoot + i);
+    return { label: NAMES[rootPc] + QUAL_SUFFIX[qual], notes };
+  }
+
+  // ---------- 音频 ----------
+  let AC = null, master = null;
+  function ensureAudio(){
+    if (AC) return;
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = (volEl.value/100)*0.9; master.connect(AC.destination);
+  }
+  const volEl = document.getElementById("vol");
+  volEl.addEventListener("input", () => { if (master) master.gain.value = (volEl.value/100)*0.9; });
+
+  function voice(midi, when, dur, peak){
+    const f = 440 * Math.pow(2, (midi-69)/12);
+    const g = AC.createGain(); g.connect(master);
+    const o1 = AC.createOscillator(); o1.type="triangle"; o1.frequency.value=f;
+    const o2 = AC.createOscillator(); o2.type="sine"; o2.frequency.value=f*2; o2.detune.value=3;
+    const g2 = AC.createGain(); g2.gain.value=0.35; o2.connect(g2); g2.connect(g); o1.connect(g);
+    const a=0.006;
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(peak, when+a);
+    g.gain.exponentialRampToValueAtTime(0.0001, when+a+dur);
+    o1.start(when); o2.start(when); o1.stop(when+a+dur+0.05); o2.stop(when+a+dur+0.05);
+  }
+  const playMelody = midi => { ensureAudio(); voice(midi, AC.currentTime, 1.1, 0.5); };
+
+  // ---------- 键盘 ----------
+  const LOW = 21, HIGH = 108; // A0 .. C8
+  const BLACK = {1:1,3:1,6:1,8:1,10:1};
+  const keyboard = document.getElementById("keyboard");
+  const kbWrap = document.getElementById("kbWrap");
+  const keyEls = {};
+
+  const WW = 24, BW = 15;   // 白键宽 / 黑键宽（像素）——白黑键用同一套网格精确对齐
+  function buildKeyboard(){
+    keyboard.innerHTML = "";
+    let wi = 0;               // 已经过的白键数（= 当前白键的序号）
+    for (let m=LOW; m<=HIGH; m++){
+      const el = document.createElement("div");
+      el.dataset.midi = m;
+      if (BLACK[m%12]){
+        // 黑键坐在第 wi 个白键的左边界上，宽 BW，居中于边界
+        el.className = "bkey";
+        el.style.left = (wi*WW - BW/2) + "px";
+        el.style.width = BW + "px";
+      } else {
+        el.className = "wkey" + (m < MIDDLE_C ? " lefthand" : "");
+        el.style.left = (wi*WW) + "px";
+        el.style.width = WW + "px";
+        if (m%12===0){ const s=document.createElement("span"); s.className="lbl"; s.textContent="C"+octaveOf(m); el.appendChild(s); }
+        wi++;
+      }
+      keyboard.appendChild(el); keyEls[m] = el;
+    }
+    keyboard.style.width = (wi*WW) + "px";
+    // 中央 C 分界线
+    const c4 = keyEls[MIDDLE_C];
+    if (c4){
+      const div = document.createElement("div");
+      div.className = "mid-divider";
+      div.style.left = c4.offsetLeft + "px";
+      keyboard.appendChild(div);
+    }
+    // 打开时滚动到中央 C4
+    requestAnimationFrame(() => {
+      if (c4) kbWrap.scrollLeft = c4.offsetLeft - kbWrap.clientWidth/2 + 60;
+    });
+  }
+  buildKeyboard();
+
+  function flash(el, cls){ if(!el) return; el.classList.add(cls); setTimeout(()=>el.classList.remove(cls), 300); }
+
+  function trigger(midi){
+    playMelody(midi);
+    const root = parseInt(keyRootEl.value,10), mode = keyModeEl.value;
+    ensureAudio();
+    const t = AC.currentTime;
+    let litNotes = [], chordText = "—", notesText = "";
+
+    if (accompStyle === "off"){
+      chordText = "（关闭）"; notesText = "左手已关闭";
+    } else if (accompStyle === "harmony"){
+      const h = harmonize(midi, root, mode, parseInt(intervalEl.value,10));
+      voice(h, t, 1.1, 0.42); litNotes = [h];
+      chordText = noteName(h);
+      notesText = intervalEl.options[intervalEl.selectedIndex].text.replace(/（.*）/,"") + " · 唱名 " + SOLFEGE[h%12];
+    } else {
+      const chord = chordFor(midi, root, mode);
+      if (accompStyle === "chord"){ chord.notes.forEach(n=>voice(n,t,1.5,0.22)); litNotes = chord.notes; }
+      else if (accompStyle === "bass"){ voice(chord.notes[0],t,1.5,0.4); voice(chord.notes[0]+12,t,1.5,0.14); litNotes=[chord.notes[0], chord.notes[0]+12]; }
+      else if (accompStyle === "arp"){ const seq=[chord.notes[0],chord.notes[1],chord.notes[2],chord.notes[0]+12]; seq.forEach((n,i)=>voice(n,t+i*0.12,0.9,0.26)); litNotes=chord.notes; }
+      chordText = chord.label; notesText = chord.notes.map(n=>NAMES[n%12]).join(" · ");
+    }
+
+    document.getElementById("outMelody").textContent = noteName(midi);
+    document.getElementById("outSolfege").textContent = "唱名 " + SOLFEGE[midi%12];
+    document.getElementById("outChord").textContent = chordText;
+    document.getElementById("outChordNotes").textContent = notesText;
+
+    flash(keyEls[midi], "active");
+    litNotes.forEach(n => flash(keyEls[n], "chordlit"));
+  }
+
+  keyboard.addEventListener("pointerdown", e => {
+    const k = e.target.closest("[data-midi]"); if(!k) return;
+    e.preventDefault(); trigger(parseInt(k.dataset.midi,10));
+  });
+
+  const KEYMAP = {
+    "z":48,"s":49,"x":50,"d":51,"c":52,"v":53,"g":54,"b":55,"h":56,"n":57,"j":58,"m":59,
+    "q":60,"2":61,"w":62,"3":63,"e":64,"r":65,"5":66,"t":67,"6":68,"y":69,"7":70,"u":71
+  };
+  const held = new Set();
+  window.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    if (k in KEYMAP && !held.has(k)){ held.add(k); trigger(KEYMAP[k]); }
+  });
+  window.addEventListener("keyup", e => held.delete(e.key.toLowerCase()));
+
+  // ---------- 控件 ----------
+  const keyRootEl = document.getElementById("keyRoot");
+  const keyModeEl = document.getElementById("keyMode");
+  const intervalEl = document.getElementById("interval");
+  const intervalField = document.getElementById("intervalField");
+  NAMES.forEach((n,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=n; keyRootEl.appendChild(o); });
+  keyRootEl.value = 0;
+
+  let accompStyle = "harmony";
+  function syncIntervalVisibility(){ intervalField.classList.toggle("hidden", accompStyle!=="harmony"); }
+  document.getElementById("accomp").addEventListener("click", e => {
+    const b = e.target.closest("button"); if(!b) return;
+    [...e.currentTarget.children].forEach(x => x.setAttribute("aria-pressed", x===b));
+    accompStyle = b.dataset.style; syncIntervalVisibility();
+  });
+  syncIntervalVisibility();
+
+  const root = document.documentElement;
+  document.getElementById("themeToggle").addEventListener("click", () => {
+    const cur = root.getAttribute("data-theme");
+    const isDark = cur ? cur==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+  });
+})();
+</script>
+</body>
+</html>
